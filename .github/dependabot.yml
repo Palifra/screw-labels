@@ -5,6 +5,10 @@ updates:
     schedule: { interval: monthly }
     groups:
       npm: { patterns: ['*'] }
+    ignore:
+      # The types must stay at the oldest Node.js that the program supports.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
