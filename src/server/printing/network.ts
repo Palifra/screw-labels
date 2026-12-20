@@ -30,6 +30,11 @@ export function parseHostStatus(raw: string): HostStatus {
   return { problem, remaining: Number(second[8] ?? 0) || 0, busy: Number(first[4] ?? 0) > 0 };
 }
 
+/** The answers are a few hundred characters. A device that sends more than this is not a printer. */
+const MAX_REPLY = 64_000;
+/** How long the last data may take to leave before the connection is cut. */
+const CLOSE_MS = 2000;
+
 /** One TCP connection to the printer. */
 class Session {
   private buffer = '';
@@ -43,6 +48,7 @@ class Session {
     this.replyMs = replyMs;
     socket.on('data', (chunk) => {
       this.buffer += chunk.toString('latin1');
+      if (this.buffer.length > MAX_REPLY) socket.destroy();
       this.wake();
     });
     const stop = () => {
@@ -101,8 +107,11 @@ class Session {
 
   /** Sends the remaining data and closes the connection. */
   close() {
+    // Whatever still comes in is thrown away, and a device that keeps sending cannot hold the connection open.
+    this.socket.removeAllListeners('data').resume();
+    const timer = setTimeout(() => this.socket.destroy(), CLOSE_MS);
+    this.socket.once('close', () => clearTimeout(timer));
     this.socket.end();
-    this.socket.setTimeout(2000, () => this.socket.destroy());
   }
 }
 

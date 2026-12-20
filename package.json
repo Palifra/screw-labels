@@ -1,6 +1,6 @@
 {
   "name": "screw-labels",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "description": "Labels for screw boxes on a Zebra printer, from a computer, tablet or phone",
   "license": "MIT",

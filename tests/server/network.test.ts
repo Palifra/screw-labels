@@ -1,3 +1,5 @@
+import { createServer } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { afterEach, expect, test } from 'vitest';
 import { NetworkPrinter, parseHostStatus } from '../../src/server/printing/network.ts';
 import { startFakePrinter } from './fake-printer.ts';
@@ -72,4 +74,49 @@ test('recognises the model and the resolution', async () => {
   expect(await client(await fake({ model: 'ZD420-300dpi', dotsPerMm: 12 })).detect()).toEqual({ model: 'ZD420-300dpi', dpi: 300 });
   expect(await client(await fake()).detect()).toEqual({ model: 'ZD420-203dpi', dpi: 203 });
   expect(await client({ port: 1 }).detect()).toBe(null);
+});
+
+test('a device that never stops sending is cut off', async () => {
+  let sent = 0;
+  const sockets: Socket[] = [];
+  const server = createServer((socket) => {
+    sockets.push(socket);
+    const chunk = Buffer.alloc(16_384, 'x');
+    const timer = setInterval(() => (sent += socket.write(chunk) ? chunk.length : 0), 1);
+    socket.on('error', () => {}).on('close', () => clearInterval(timer));
+    socket.resume();
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const printer = new NetworkPrinter({ host: '127.0.0.1', port: (server.address() as AddressInfo).port, connectMs: 300, replyMs: 1500 });
+    const started = Date.now();
+    expect(await printer.detect()).toBe(null);
+    expect(Date.now() - started).toBeLessThan(1000); // long before the time for a reply is up
+    await expect.poll(() => sockets.every((s) => s.destroyed)).toBe(true);
+    expect(sent).toBeLessThan(2_000_000);
+  } finally {
+    for (const s of sockets) s.destroy();
+    server.close();
+  }
+});
+
+test('a device that keeps the connection open is let go', async () => {
+  const sockets: Socket[] = [];
+  const server = createServer({ allowHalfOpen: true }, (socket) => {
+    sockets.push(socket);
+    // A reply, and then a little data for ever, so that the connection is never idle.
+    socket.write('\x02ZD420,V1,8,8192KB\x03');
+    const timer = setInterval(() => socket.write('x'), 100);
+    socket.on('error', () => {}).on('close', () => clearInterval(timer));
+    socket.resume();
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const printer = new NetworkPrinter({ host: '127.0.0.1', port: (server.address() as AddressInfo).port, connectMs: 300, replyMs: 300 });
+    expect(await printer.detect()).toEqual({ model: 'ZD420', dpi: 203 });
+    await expect.poll(() => sockets.every((s) => s.destroyed), { timeout: 4000 }).toBe(true);
+  } finally {
+    for (const s of sockets) s.destroy();
+    server.close();
+  }
 });
