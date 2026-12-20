@@ -1,0 +1,32 @@
+name: I tried it on a printer
+description: Tell us whether your printer works, also when everything is fine
+labels: [printer]
+body:
+  - type: input
+    id: printer
+    attributes:
+      label: Printer
+      placeholder: ZD420t, 203 dpi
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options: [Network, USB on Windows]
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Label
+      options: [50×25 mm, 50×30 mm, 50×50 mm]
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: How is the test label?
+      description: Is the frame 1 mm from every edge, and is the ruler 40 mm long? A photo helps the most.
+    validations:
+      required: true

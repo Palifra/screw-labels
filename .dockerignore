@@ -1,0 +1,9 @@
+.git
+.superpowers
+build
+dist
+docs
+node_modules
+test-results
+playwright-report
+tests

@@ -1,0 +1,29 @@
+name: Something does not work
+description: The program, the page, a label or the installation
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The steps, and a picture if it helps.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11 / Raspberry Pi OS / Docker, and the browser
+    validations:
+      required: true
+  - type: input
+    id: printer
+    attributes:
+      label: Printer and roll
+      placeholder: ZD420t, 203 dpi, network, 50×25 mm
+  - type: textarea
+    id: log
+    attributes:
+      label: Last lines of screw-labels.log
+      description: "Windows: %LOCALAPPDATA%\\ScrewLabels. Linux: ~/.local/share/screw-labels. Remove anything you do not want to be public."
+      render: text

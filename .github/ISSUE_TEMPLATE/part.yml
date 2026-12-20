@@ -1,0 +1,21 @@
+name: Missing or wrong part
+description: A type, a size or a number in the catalogue
+labels: [catalogue]
+body:
+  - type: input
+    id: part
+    attributes:
+      label: Which part?
+      placeholder: DIN 912 M8×35, or a type that is missing
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: What should it be?
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Link to a table with the sizes

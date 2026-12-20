@@ -1,0 +1,14 @@
+# Linux only: the program must see the home network itself, because it answers only to devices on it.
+services:
+  screw-labels:
+    image: ghcr.io/palifra/screw-labels:latest
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - data:/data
+    # environment:
+    #   SCREW_LABELS_PORT: 4912
+    #   SCREW_LABELS_ALLOW: 192.168.50.11    # a device in another network, for example over a VPN
+volumes:
+  data:
