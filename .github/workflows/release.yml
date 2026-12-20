@@ -1,0 +1,101 @@
+# Push a tag such as v1.2.3 to publish a release. Started by hand, it only builds the files.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The tag matches the version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check && npm test
+      - run: npm run build && npm run package
+      - run: cp install.sh compose.yaml build/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: |
+            build/screw-labels.tar.gz
+            build/install.sh
+            build/compose.yaml
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      INNO: https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
+      INNO_SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - name: Inno Setup
+        run: |
+          Invoke-WebRequest $env:INNO -OutFile "$env:RUNNER_TEMP\inno.exe"
+          if ((Get-FileHash "$env:RUNNER_TEMP\inno.exe").Hash -ne $env:INNO_SHA256) { throw 'The download is damaged.' }
+          $setup = Start-Process "$env:RUNNER_TEMP\inno.exe" -ArgumentList '/VERYSILENT', '/PORTABLE=1', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\inno" -PassThru
+          $setup.WaitForExit()
+          "ISCC=$env:RUNNER_TEMP\inno\ISCC.exe" >> $env:GITHUB_ENV
+      - run: npm ci
+      - run: npm run build
+      - run: npm run package -- --windows
+      - name: The installer installs, and the program answers
+        run: |
+          $setup = Start-Process build\ScrewLabels-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/TASKS=""' -PassThru
+          $setup.WaitForExit()
+          Invoke-RestMethod http://localhost:4912/api/state -MaximumRetryCount 10 -RetryIntervalSec 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: windows, path: build/ScrewLabels-Setup.exe, if-no-files-found: error }
+
+  docker:
+    if: github.ref_type == 'tag'
+    needs: [package, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ github.token }}' }
+      - run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/palifra/screw-labels:latest
+            ghcr.io/palifra/screw-labels:${{ env.VERSION }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/Palifra/screw-labels
+            org.opencontainers.image.licenses=MIT
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [package, windows, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: files, merge-multiple: true }
+      - run: sha256sum * > SHA256SUMS.txt
+        working-directory: files
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
