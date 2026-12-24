@@ -16,8 +16,7 @@ Pick a screw, nut or washer and print a label for its box on a Zebra label print
 
 ![The program on a computer](docs/images/desktop.png)
 
-> [!IMPORTANT]
-> This is a beta version. Printing is tested with a simulated printer, and not yet confirmed on a real one. If you try it, please [tell us how it went](https://github.com/Palifra/screw-labels/issues/new?template=printer.yml), also when everything worked.
+Tested on a Zebra ZD420t over the network. If you use another printer, please [tell us how it went](https://github.com/Palifra/screw-labels/issues/new?template=printer.yml), also when everything worked.
 
 ## Install
 
@@ -72,7 +71,7 @@ Environment=SCREW_LABELS_ALLOW=192.168.50.11
 
 ## Printers
 
-Any Zebra printer that understands ZPL and prints labels 50 mm wide should work. It is made for the ZD420t and the GK420t, with a ribbon.
+Any Zebra printer that understands ZPL and prints labels 50 mm wide should work. It is tested on the ZD420t and made for the GK420t as well, both with a ribbon.
 
 - **Network printer:** Settings → Add printer → enter its IP address. The resolution is detected.
 - **USB printer, on Windows only:** install the Zebra driver first. Then Settings → Add printer → Connection: USB, and choose it from the list.
